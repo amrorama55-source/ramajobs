@@ -23,7 +23,7 @@ jobs:
           EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           EMAIL_RECEIVER: ${{ secrets.EMAIL_RECEIVER }}
-         MIN_MATCH_SCORE: "60"
+          MIN_MATCH_SCORE: "60"
         run: python job_radar.py
       - name: Commit updated seen_jobs.json and CSV
         run: |
