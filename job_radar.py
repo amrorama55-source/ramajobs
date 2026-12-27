@@ -17,6 +17,7 @@ from typing import Any
 BASE_DIR = Path(__file__).resolve().parent
 SEEN_FILE = BASE_DIR / "seen_jobs.json"
 CSV_FILE = BASE_DIR / "matched_jobs.csv"
+JSON_FILE = BASE_DIR / "matched_jobs.json"
 
 MIN_MATCH_SCORE = int(os.getenv("MIN_MATCH_SCORE", "90"))
 USER_AGENT = "RemoteJobRadar/1.0 (+https://github.com/remote-job-radar)"
@@ -60,9 +61,37 @@ LOCATION_EXCLUSIONS = [
     "canada only",
     "eu only",
     "european union only",
+    "within europe",
+    "europe only",
     "germany only",
     "australia only",
     "us citizens only",
+    "latam",
+    "latin america",
+    "north america only",
+    "americas only",
+]
+
+ROLE_EXCLUSIONS = [
+    "software engineer",
+    "full stack",
+    "fullstack",
+    "full-stack",
+    "frontend",
+    "front-end",
+    "backend",
+    "back-end",
+    "devops",
+    "site reliability",
+    "mobile developer",
+    "ios developer",
+    "android developer",
+    "cloud architect",
+    "data engineer",
+    "machine learning engineer",
+    "ml engineer",
+    "cybersecurity",
+    "embedded",
 ]
 
 # Weighted skill keywords from Rama's CV
@@ -138,7 +167,13 @@ def clean_html(text: str) -> str:
 
 def score_job(title: str, description: str, location: str) -> tuple[int, list[str], str]:
     """Return (score 0-100, matched_skills, exclusion_reason)."""
+    title_lower = (title or "").lower()
+    loc_lower = (location or "").lower()
     combined = f"{title} {description} {location}".lower()
+
+    for term in ROLE_EXCLUSIONS:
+        if term in title_lower:
+            return 0, [], f"Excluded (role): {term}"
 
     for term in CALL_EXCLUSIONS:
         if term in combined:
@@ -147,6 +182,10 @@ def score_job(title: str, description: str, location: str) -> tuple[int, list[st
     for term in LOCATION_EXCLUSIONS:
         if term in combined:
             return 0, [], f"Excluded (location): {term}"
+
+    # Require Jordan/MENA/Worldwide/Anywhere if location is specified as a region
+    if loc_lower and "europe" in loc_lower and not any(t in loc_lower for t in ["worldwide", "anywhere", "jordan", "mena", "middle east"]):
+        return 0, [], "Excluded (location): Europe"
 
     score = 0
     matched: list[str] = []
@@ -385,6 +424,29 @@ def append_csv(matched_jobs: list[dict[str, Any]]) -> None:
             ])
 
 
+def append_json(matched_jobs: list[dict[str, Any]]) -> None:
+    existing: list[dict[str, Any]] = []
+    if JSON_FILE.exists():
+        try:
+            existing = json.loads(JSON_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            existing = []
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
+    for job in matched_jobs:
+        existing.insert(0, {
+            "date_utc": now,
+            "score": job["score"],
+            "title": job["title"],
+            "company": job["company"],
+            "location": job["location"],
+            "source": job["source"],
+            "matched_skills": job["matched_skills"],
+            "url": job["url"],
+        })
+    # Keep latest 300 jobs
+    JSON_FILE.write_text(json.dumps(existing[:300], ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def main() -> None:
     seen = load_seen()
     all_jobs: list[dict[str, str]] = []
@@ -417,6 +479,7 @@ def main() -> None:
     save_seen(seen)
     if new_matches:
         append_csv(new_matches)
+        append_json(new_matches)
         send_email(new_matches)
         send_telegram(new_matches)
 

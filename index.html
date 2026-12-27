@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rama Remote Job Portal | بوابة الوظائف عن بُعد</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    input[type="text"] {
+      flex: 1; min-width: 220px; padding: 10px 14px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.95rem;
+    }
+    select {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 0.95rem;
+    }
+    .stats { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+    .grid { display: grid; gap: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; display: flex; flex-direction: column; gap: 10px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .title { font-size: 1.1rem; font-weight: 700; color: #fff; margin: 0; }
+    .badge {
+      background: rgba(16, 185, 129, 0.15); color: var(--green);
+      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+    }
+    .meta { color: var(--muted); font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 12px; }
+    .skills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .skill {
+      background: rgba(59, 130, 246, 0.15); color: #93c5fd;
+      padding: 3px 8px; border-radius: 6px; font-size: 0.78rem;
+    }
+    .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+    .btn {
+      background: var(--accent); color: #fff; text-decoration: none;
+      padding: 8px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .date { color: var(--muted); font-size: 0.8rem; }
+    .empty { text-align: center; padding: 48px; color: var(--muted); background: var(--card); border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🚀 بوابة وظائف راما عن بُعد</h1>
+        <div class="subtitle">مفلترة تلقائياً: بدون مكالمات • بدون برمجة • مناسبة للأردن والشرق الأوسط وعالمياً • Entry-Level</div>
+      </div>
+    </header>
+
+    <div class="controls">
+      <input type="text" id="search" placeholder="ابحثي عن وظيفة أو شركة أو مهارة (مثال: Arabic, AI, Operations)..." />
+      <select id="minScore">
+        <option value="0">كل التطابقات</option>
+        <option value="60" selected>تطابق 60%+</option>
+        <option value="75">تطابق 75%+</option>
+        <option value="90">تطابق 90%+</option>
+      </select>
+    </div>
+
+    <div class="stats" id="stats">جاري تحميل الوظائف...</div>
+    <div class="grid" id="jobs"></div>
+  </div>
+
+  <script>
+    let allJobs = [];
+
+    async function loadJobs() {
+      try {
+        const res = await fetch('matched_jobs.json?t=' + Date.now());
+        if (!res.ok) throw new Error('No jobs yet');
+        allJobs = await res.json();
+        allJobs.sort((a, b) => (b.score || 0) - (a.score || 0));
+        render();
+      } catch (e) {
+        document.getElementById('stats').textContent = 'لا توجد وظائف محفوظة بعد. شغّلي Remote Job Radar من Actions ليتم ملء البوابة.';
+        document.getElementById('jobs').innerHTML = '<div class="empty">بانتظار أول دفعة وظائف...</div>';
+      }
+    }
+
+    function render() {
+      const q = document.getElementById('search').value.toLowerCase();
+      const minScore = parseInt(document.getElementById('minScore').value, 10);
+
+      const filtered = allJobs.filter(j => {
+        if ((j.score || 0) < minScore) return false;
+        if (!q) return true;
+        const text = `${j.title} ${j.company} ${j.location} ${(j.matched_skills || []).join(' ')}`.toLowerCase();
+        return text.includes(q);
+      });
+
+      document.getElementById('stats').textContent = `عدد الوظائف المعروضة: ${filtered.length} من أصل ${allJobs.length}`;
+
+      if (filtered.length === 0) {
+        document.getElementById('jobs').innerHTML = '<div class="empty">لا توجد وظائف مطابقة للبحث الحالي.</div>';
+        return;
+      }
+
+      document.getElementById('jobs').innerHTML = filtered.map(j => `
+        <div class="card">
+          <div class="card-top">
+            <h2 class="title">${j.title}</h2>
+            <span class="badge">${j.score}% تطابق</span>
+          </div>
+          <div class="meta">
+            <span>🏢 ${j.company || 'غير محدد'}</span>
+            <span>🌍 ${j.location || 'Remote'}</span>
+            <span>📌 ${j.source || ''}</span>
+          </div>
+          <div class="skills">
+            ${(j.matched_skills || []).slice(0, 8).map(s => `<span class="skill">${s}</span>`).join('')}
+          </div>
+          <div class="actions">
+            <span class="date">📅 ${j.date_utc || ''}</span>
+            <a class="btn" href="${j.url}" target="_blank" rel="noopener">تقديم الآن ←</a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+    document.getElementById('minScore').addEventListener('change', render);
+    loadJobs();
+  </script>
+</body>
+</html>
