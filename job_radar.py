@@ -193,13 +193,11 @@ def score_job(title: str, description: str, location: str) -> tuple[int, list[st
         if term in combined:
             return 0, [], f"Excluded (location): {term}"
 
-    # Require Jordan/MENA/Worldwide/Anywhere if location is specified as a restricted country/region
-    allowed_loc_terms = ["worldwide", "anywhere", "global", "jordan", "amman", "mena", "middle east", "arab", "remote"]
-    blocked_exact_locs = ["usa", "us", "united states", "uk", "united kingdom", "canada", "europe", "eu", "germany", "france", "spain", "india", "australia", "brazil", "mexico", "poland"]
-    if loc_lower:
-        is_allowed = any(t in loc_lower for t in ["worldwide", "anywhere", "global", "jordan", "amman", "mena", "middle east"])
-        if not is_allowed and (loc_lower in blocked_exact_locs or any(b in loc_lower.split(",") for b in blocked_exact_locs) or "europe" in loc_lower):
-            return 0, [], f"Excluded (location): {location}"
+    # Strict location whitelist: only allow Worldwide / Anywhere / Global / Jordan / MENA / Middle East
+    allowed_loc_terms = ["worldwide", "anywhere", "global", "jordan", "amman", "mena", "middle east", "arab"]
+    is_allowed = any(t in loc_lower for t in allowed_loc_terms)
+    if not is_allowed and loc_lower != "remote":
+        return 0, [], f"Excluded (location not Jordan/Worldwide): {location}"
 
     score = 0
     matched: list[str] = []
